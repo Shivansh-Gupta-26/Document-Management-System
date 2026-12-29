@@ -5,6 +5,7 @@ const morgan = require('morgan');
 const env = require('./config/env');
 const { globalLimiter } = require('./middleware/rateLimit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const AppError = require('./utils/AppError');
 const { getAiStatus } = require('./services/aiService');
 const { getActiveProvider } = require('./services/storageService');
 
@@ -38,7 +39,7 @@ const createApp = () => {
         if (env.corsOrigins.includes(origin) || env.corsOrigins.includes('*')) {
           return callback(null, true);
         }
-        return callback(new Error(`Origin ${origin} is not allowed by CORS.`));
+        return callback(new AppError(`Origin ${origin} is not allowed by CORS.`, 403, 'CORS_DENIED'));
       },
       credentials: true,
       exposedHeaders: ['Content-Disposition'],
@@ -63,6 +64,7 @@ const createApp = () => {
       environment: env.nodeEnv,
       storageProvider: getActiveProvider(),
       ai: getAiStatus(),
+      uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
     });
   });

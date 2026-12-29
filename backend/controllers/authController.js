@@ -13,11 +13,11 @@ const register = async (req, res, next) => {
     if (!name || typeof name !== 'string' || name.trim().length < 2) {
       return next(new AppError('Name must be at least 2 characters.', 400, 'VALIDATION_ERROR'));
     }
-    if (!email || typeof email !== 'string' || !/^\S+@\S+\.\S+$/.test(email.trim())) {
+    if (!email || typeof email !== 'string' || email.trim().length > 254 || !/^\S+@\S+\.\S+$/.test(email.trim())) {
       return next(new AppError('Please provide a valid email address.', 400, 'VALIDATION_ERROR'));
     }
-    if (!password || typeof password !== 'string' || password.length < 8) {
-      return next(new AppError('Password must be at least 8 characters.', 400, 'VALIDATION_ERROR'));
+    if (!password || typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      return next(new AppError('Password must be between 8 and 128 characters.', 400, 'VALIDATION_ERROR'));
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -147,7 +147,13 @@ const updateProfile = async (req, res, next) => {
     }
 
     if (typeof avatar === 'string') {
-      user.avatar = avatar.trim().slice(0, 500);
+      const trimmedAvatar = avatar.trim().slice(0, 500);
+      if (trimmedAvatar && !/^https?:\/\/\S+$/i.test(trimmedAvatar)) {
+        return next(
+          new AppError('Avatar URL must start with http:// or https://.', 400, 'VALIDATION_ERROR')
+        );
+      }
+      user.avatar = trimmedAvatar;
     }
 
     if (preferences && typeof preferences === 'object') {
@@ -190,9 +196,9 @@ const changePassword = async (req, res, next) => {
         new AppError('Current password and new password are required.', 400, 'VALIDATION_ERROR')
       );
     }
-    if (String(newPassword).length < 8) {
+    if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
       return next(
-        new AppError('New password must be at least 8 characters.', 400, 'VALIDATION_ERROR')
+        new AppError('New password must be between 8 and 128 characters.', 400, 'VALIDATION_ERROR')
       );
     }
 
@@ -272,14 +278,14 @@ const forgotPassword = async (req, res, next) => {
 const resetPassword = async (req, res, next) => {
   try {
     const { token, newPassword } = req.body || {};
-    if (!token || !newPassword) {
+    if (!token || typeof token !== 'string' || !newPassword || typeof newPassword !== 'string') {
       return next(
         new AppError('Reset token and new password are required.', 400, 'VALIDATION_ERROR')
       );
     }
-    if (String(newPassword).length < 8) {
+    if (newPassword.length < 8 || newPassword.length > 128) {
       return next(
-        new AppError('New password must be at least 8 characters.', 400, 'VALIDATION_ERROR')
+        new AppError('New password must be between 8 and 128 characters.', 400, 'VALIDATION_ERROR')
       );
     }
 

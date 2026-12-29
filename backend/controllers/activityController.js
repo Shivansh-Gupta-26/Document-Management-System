@@ -5,11 +5,11 @@ const listActivities = async (req, res, next) => {
     const { action, targetType, page = 1, limit = 30 } = req.query;
     const filter = { user: req.user._id };
 
-    if (action && action !== 'all') {
-      filter.action = action;
+    if (typeof action === 'string' && action.trim() && action !== 'all') {
+      filter.action = action.trim();
     }
-    if (targetType && targetType !== 'all') {
-      filter.targetType = targetType;
+    if (typeof targetType === 'string' && targetType.trim() && targetType !== 'all') {
+      filter.targetType = targetType.trim();
     }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);

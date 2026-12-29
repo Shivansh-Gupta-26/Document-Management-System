@@ -41,10 +41,16 @@ const shareWithUser = async (req, res, next) => {
       return next(new AppError('You already own this document.', 400, 'SELF_SHARE'));
     }
 
-    const expiresAt =
-      expiresInHours && Number(expiresInHours) > 0
-        ? new Date(Date.now() + Number(expiresInHours) * 3600 * 1000)
-        : null;
+    let expiresAt = null;
+    if (expiresInHours !== undefined && expiresInHours !== null && expiresInHours !== '') {
+      const parsedHours = Number(expiresInHours);
+      if (!Number.isFinite(parsedHours) || parsedHours <= 0 || parsedHours > 24 * 365) {
+        return next(
+          new AppError('expiresInHours must be a number between 1 and 8760.', 400, 'VALIDATION_ERROR')
+        );
+      }
+      expiresAt = new Date(Date.now() + parsedHours * 3600 * 1000);
+    }
 
     let share = await SharedDocument.findOne({
       document: document._id,
@@ -306,8 +312,13 @@ const revokeShare = async (req, res, next) => {
 
 const getShareLinkInfo = async (req, res, next) => {
   try {
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-f0-9]{16,128}$/i.test(token)) {
+      return next(new AppError('This share link is invalid or has been revoked.', 404, 'LINK_INVALID'));
+    }
+
     const share = await SharedDocument.findOne({
-      shareToken: req.params.token,
+      shareToken: token,
       isLinkShare: true,
     })
       .populate({
@@ -348,8 +359,13 @@ const getShareLinkInfo = async (req, res, next) => {
 
 const downloadShareLinkFile = async (req, res, next) => {
   try {
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-f0-9]{16,128}$/i.test(token)) {
+      return next(new AppError('Share link is invalid or revoked.', 404, 'LINK_INVALID'));
+    }
+
     const share = await SharedDocument.findOne({
-      shareToken: req.params.token,
+      shareToken: token,
       isLinkShare: true,
     });
 

@@ -80,6 +80,11 @@ const chat = async (req, res, next) => {
     if (!question || typeof question !== 'string' || !question.trim()) {
       return next(new AppError('Please enter a question.', 400, 'VALIDATION_ERROR'));
     }
+    if (question.trim().length > 2000) {
+      return next(
+        new AppError('Question must be 2000 characters or fewer.', 400, 'VALIDATION_ERROR')
+      );
+    }
 
     let docs = [];
     if (documentId && documentId !== 'all') {
@@ -141,7 +146,7 @@ const chat = async (req, res, next) => {
 
 const semanticSearch = async (req, res, next) => {
   try {
-    const query = String(req.query.q || req.body?.query || '').trim();
+    const query = String(req.query.q || req.body?.query || '').trim().slice(0, 500);
     if (!query) {
       return res.json({ success: true, query: '', results: [] });
     }

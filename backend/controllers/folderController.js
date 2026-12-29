@@ -30,14 +30,16 @@ const listFolders = async (req, res, next) => {
     const { search, parentId, tree } = req.query;
     const filter = { owner: req.user._id, isDeleted: false };
 
-    if (search && search.trim()) {
+    if (typeof search === 'string' && search.trim()) {
       const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.name = new RegExp(escaped, 'i');
     } else if (parentId !== undefined) {
       if (parentId === 'root' || parentId === 'null' || parentId === '') {
         filter.parentFolder = null;
-      } else if (mongoose.Types.ObjectId.isValid(parentId)) {
+      } else if (typeof parentId === 'string' && mongoose.Types.ObjectId.isValid(parentId)) {
         filter.parentFolder = new mongoose.Types.ObjectId(parentId);
+      } else {
+        return next(new AppError('Invalid parent folder ID.', 400, 'INVALID_ID'));
       }
     }
 
@@ -258,6 +260,7 @@ const updateFolder = async (req, res, next) => {
 
 const collectDescendantIds = async (rootId, ownerId) => {
   const allIds = [rootId];
+  const visited = new Set([rootId.toString()]);
   let queue = [rootId];
   while (queue.length > 0) {
     const children = await Folder.find({
@@ -267,7 +270,14 @@ const collectDescendantIds = async (rootId, ownerId) => {
     })
       .select('_id')
       .lean();
-    queue = children.map((c) => c._id);
+    queue = children
+      .map((c) => c._id)
+      .filter((id) => {
+        const key = id.toString();
+        if (visited.has(key)) return false;
+        visited.add(key);
+        return true;
+      });
     allIds.push(...queue);
   }
   return allIds;
