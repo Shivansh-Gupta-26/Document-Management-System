@@ -1,0 +1,225 @@
+openapi: 3.0.3
+info:
+  title: DocuVault API
+  version: 1.0.0
+  description: >
+    AI-powered Document Management System API supporting JWT authentication,
+    hierarchical folders, SHA-256 duplicate detection, versioning, sharing,
+    activity logs, OCR extraction, and RAG-based AI chat.
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  /health:
+    get:
+      summary: Check API health and active providers
+      responses:
+        '200':
+          description: Service is healthy
+
+  /auth/register:
+    post:
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 80 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '201': { description: Account created }
+        '400': { description: Validation error }
+        '409': { description: Email already registered }
+
+  /auth/login:
+    post:
+      summary: Authenticate with email and password
+      responses:
+        '200': { description: Signed in successfully }
+        '401': { description: Invalid credentials }
+
+  /auth/me:
+    get:
+      summary: Get current authenticated user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Current user returned }
+        '401': { description: Unauthorized }
+
+  /auth/profile:
+    put:
+      summary: Update current user profile and preferences
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Profile updated }
+        '400': { description: Validation error }
+
+  /auth/password:
+    put:
+      summary: Change current user password
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Password changed }
+        '400': { description: Validation or password error }
+
+  /auth/forgot-password:
+    post:
+      summary: Request a password reset token
+      responses:
+        '200': { description: Generic reset response }
+
+  /auth/reset-password:
+    post:
+      summary: Reset password using token
+      responses:
+        '200': { description: Password reset successfully }
+        '400': { description: Invalid or expired token }
+
+  /documents:
+    get:
+      summary: List accessible documents with filtering and search
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Document list }
+
+  /documents/upload:
+    post:
+      summary: Upload a new document with SHA-256 duplicate detection
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Document uploaded }
+        '400': { description: Unsupported file type }
+
+  /documents/duplicates:
+    get:
+      summary: List duplicate document groups detected by SHA-256 hash
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Duplicate groups }
+
+  /documents/{id}:
+    get:
+      summary: Get document metadata
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Document details }
+        '403': { description: Forbidden }
+    put:
+      summary: Update document metadata or title
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Document updated }
+    delete:
+      summary: Move document to Trash (soft delete)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Moved to Trash }
+
+  /documents/{id}/download:
+    get:
+      summary: Download document file
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: File stream }
+
+  /documents/{id}/versions:
+    get:
+      summary: List document version history
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Version list }
+    post:
+      summary: Upload a new version of an existing document
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Version created }
+
+  /folders:
+    get:
+      summary: List folders (flat or tree)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Folders returned }
+    post:
+      summary: Create a folder
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Folder created }
+
+  /shares:
+    post:
+      summary: Share a document with a registered user
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Share created or updated }
+
+  /shares/link:
+    post:
+      summary: Create an expiring public share link
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Share link created }
+
+  /shares/public/{token}:
+    get:
+      summary: Retrieve metadata for a public share link
+      responses:
+        '200': { description: Share link metadata }
+        '404': { description: Invalid or revoked link }
+        '410': { description: Expired link }
+
+  /shares/public/{token}/file:
+    get:
+      summary: Download or preview a file via a public share link
+      responses:
+        '200': { description: Shared file stream }
+        '404': { description: Invalid or revoked link }
+        '410': { description: Expired link }
+
+  /ai/summarize/{id}:
+    post:
+      summary: Generate or fetch cached summary for a document
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Summary generated }
+
+  /ai/chat:
+    post:
+      summary: Ask a question across one or more documents (RAG with citations)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Answer with citations }
+
+  /ai/search:
+    get:
+      summary: Semantic search across accessible documents
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Ranked results }
+
+  /dashboard/stats:
+    get:
+      summary: Retrieve dashboard counts, storage usage, and recent activity
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Dashboard summary }
+
+  /activities:
+    get:
+      summary: List paginated user activity logs
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Activity log page }
